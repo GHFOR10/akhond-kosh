@@ -48,6 +48,8 @@ const sfx = {
   slash: () => { noiseBurst(.12, .2, 4000); tone(900, .12, 'sawtooth', .06, -600); },
   bang: () => { noiseBurst(.25, .5, 1200); tone(70, .25, 'sine', .5, -40); },
   boom: () => { noiseBurst(.6, .6, 500); tone(50, .5, 'sine', .6, -30); },
+  zap: () => { tone(1200, .25, 'sawtooth', .12, -800); noiseBurst(.2, .15, 5000); },
+  burn: () => { noiseBurst(.35, .3, 900); tone(160, .3, 'sine', .15, -60); },
   boing: () => tone(200, .25, 'sine', .25, 400),
   coin: () => { tone(880, .07, 'sine', .15); setTimeout(() => tone(1320, .1, 'sine', .15), 60); },
   ouch: () => tone(rand(300, 420), .15, 'sawtooth', .08, 120),
@@ -76,9 +78,13 @@ const WEAPONS = [
   { id: 'bat', name: 'چوب', em: '🏏', dmg: 18, price: 120, sfx: 'hit', kb: 1.6 },
   { id: 'shoe', name: 'کفش', em: '👞', dmg: 26, price: 300, sfx: 'slap', kb: 1.4 },
   { id: 'tomato', name: 'گوجه', em: '🍅', dmg: 34, price: 500, sfx: 'splat', kb: 1.1, splat: true },
+  { id: 'chili', name: 'فلفل تند', em: '🌶️', dmg: 50, price: 800, sfx: 'splat', kb: 1.2, spicy: true },
   { id: 'sword', name: 'شمشیر', em: '⚔️', dmg: 55, price: 900, sfx: 'slash', kb: 1.8, slash: true },
+  { id: 'bees', name: 'کندو', em: '🐝', dmg: 70, price: 1200, sfx: 'hit', kb: 1, bees: true },
   { id: 'axe', name: 'تبر', em: '🪓', dmg: 85, price: 1600, sfx: 'slash', kb: 2.4, slash: true },
+  { id: 'torch', name: 'مشعل', em: '🔥', dmg: 110, price: 2200, sfx: 'burn', kb: 1.6, fire: true },
   { id: 'hammer', name: 'چکش', em: '🔨', dmg: 130, price: 2800, sfx: 'hit', kb: 3 },
+  { id: 'shocker', name: 'شوکر', em: '⚡', dmg: 160, price: 3500, sfx: 'zap', kb: 1.5, shock: true },
   { id: 'gun', name: 'تفنگ', em: '🔫', dmg: 200, price: 5000, sfx: 'bang', kb: 2, ranged: true },
   { id: 'bomb', name: 'بمب', em: '💣', dmg: 400, price: 9000, sfx: 'boom', kb: 5, boom: true },
 ];
@@ -98,7 +104,9 @@ const M = {
   squash: 0, dizzyUntil: 0, lecturing: false,
   turban: { off: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0, rotV: 0, backAt: 0 },
   armUp: 0, // lecturing gesture
+  shockUntil: 0, spicyUntil: 0,
 };
+const bees = []; // orbiting bee swarm (DoT)
 function layoutMullah() {
   M.x = W / 2; M.baseY = H * .62; M.y = M.baseY;
   M.scale = Math.min(1.15, Math.max(.7, H / 700));
@@ -112,6 +120,7 @@ function drawMullah(now) {
   const dizzy = now < M.dizzyUntil;
   ctx.save();
   ctx.translate(M.x + M.offX, M.y);
+  if (now < M.shockUntil) ctx.translate(rand(-4, 4), rand(-3, 3)); // electric shake
   ctx.rotate(M.rot);
   const sq = 1 - M.squash * .18;
   ctx.scale(s * (1 + M.squash * .12), s * sq);
@@ -198,6 +207,11 @@ function drawMullah(now) {
     ctx.beginPath(); ctx.arc(0, -70, 7, 0, Math.PI * 2); ctx.fill();
   } else {
     ctx.beginPath(); ctx.arc(0, -62, 10, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+  }
+  // red-hot face after eating chili
+  if (now < M.spicyUntil) {
+    ctx.fillStyle = 'rgba(239,68,68,.35)';
+    ctx.beginPath(); ctx.arc(0, -96, 36, 0, Math.PI * 2); ctx.fill();
   }
   // turban (عمامه سفید) — stacked wrapped bands
   if (!M.turban.off) {
@@ -380,6 +394,22 @@ function hit(cx, cy) {
   if (w.ranged) tracerLines.push({ x1: W - 40, y1: H - 90, x2: ix, y2: iy, life: .12 });
   if (w.boom) { burst(ix, iy, 40, '#f97316', 520); burst(ix, iy, 20, '#fbbf24', 380); state.shake = 16; }
   else if (w.kb >= 2) state.shake = Math.max(state.shake, 5);
+  if (w.shock) {
+    M.shockUntil = now + 450;
+    burst(ix, iy, 18, '#fde047', 320); burst(ix, iy, 10, '#93c5fd', 260);
+  }
+  if (w.fire) {
+    for (let i = 0; i < 18; i++) particles.push({ x: ix + rand(-25, 25), y: iy + rand(-10, 30), vx: rand(-30, 30), vy: rand(-260, -120), life: rand(.5, 1), max: 1, color: pick(['#f97316', '#fbbf24', '#ef4444']), size: rand(4, 9), shape: 'dot' });
+  }
+  if (w.spicy) {
+    M.spicyUntil = now + 2000;
+    for (let i = 0; i < 8; i++) particles.push({ x: hx + rand(-20, 20), y: hy - 150 * s, vx: rand(-15, 15), vy: rand(-140, -80), life: rand(.6, 1.2), max: 1.2, color: '#e2e8f0', size: rand(5, 9), shape: 'dot' });
+    showBubble('آخ! دهنم سوخت! 🌶️', 1500);
+  }
+  if (w.bees) {
+    bees.push({ angle: rand(0, 6), r: 95 * s, life: 2.5, nextTick: now + 500 });
+    showBubble('زنبور! زنبور! 🐝', 1500);
+  }
   burst(ix, iy, 8, '#fde68a', 240);
   floaters.push({
     x: ix, y: iy - 20, text: '−' + fa(dmg), life: .9,
@@ -453,6 +483,18 @@ function loop(t) {
   M.armUp += ((M.lecturing ? 1 : 0) - M.armUp) * Math.min(1, dt * 8);
   updateTurban(dt, now);
   updateFx(dt);
+  // bees orbit his head and sting every half second
+  for (let i = bees.length - 1; i >= 0; i--) {
+    const b = bees[i];
+    b.life -= dt; b.angle += dt * 5;
+    if (now > b.nextTick) {
+      b.nextTick = now + 500;
+      state.coins += 5; state.totalDmg += 5;
+      floaters.push({ x: M.x + M.offX + Math.cos(b.angle) * b.r, y: M.y - 100 * M.scale + Math.sin(b.angle) * 40, text: '−۵', life: .7, size: 18, color: '#fde047' });
+      updateHUD();
+    }
+    if (b.life <= 0) bees.splice(i, 1);
+  }
   // draw
   ctx.save();
   if (state.shake > .3) {
@@ -461,6 +503,10 @@ function loop(t) {
   }
   drawBackground(now);
   drawMullah(now);
+  for (const b of bees) {
+    ctx.font = '22px sans-serif';
+    ctx.fillText('🐝', M.x + M.offX + Math.cos(b.angle) * b.r, M.y - 100 * M.scale + Math.sin(b.angle) * 40);
+  }
   drawFx();
   // slash arcs
   for (let i = slashes.length - 1; i >= 0; i--) {
