@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="icon" href="data:,">
+<title>آخوند کش 😄</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="loading">
+  <div class="load-box">
+    <div class="load-title">آخوند کش</div>
+    <div class="load-creator">سازنده‌ی بازی<br><span>GM</span></div>
+    <div class="load-bar"><div id="loadFill"></div></div>
+    <div id="loadText">در حال آماده‌سازی آخوند…</div>
+  </div>
+</div>
+
+<div id="menu" class="hidden">
+  <h1>😄 آخوند کش</h1>
+  <p class="tagline">یه آخوند جلوته که مدام نصیحتت می‌کنه…<br>تو هم با هر چی دم دستته کتکش بزن!</p>
+  <div class="rules">
+    <div>👆 روی آخوند بزن تا ضربه بخوره</div>
+    <div>🪙 با هر ضربه سکه بگیر و سلاح‌های قوی‌تر بخر</div>
+    <div>🔥 ضربه‌های پشت سر هم = کمبو و سکه‌ی بیشتر</div>
+    <div>🎩 با ضربه‌های سنگین عمامه‌ش می‌پره!</div>
+  </div>
+  <button id="startBtn">شروع بازی</button>
+  <div class="creator-line">سازنده: <b>GM</b></div>
+</div>
+
+<div id="gameWrap" class="hidden">
+  <canvas id="game"></canvas>
+  <div id="bubble" class="hidden"></div>
+  <div id="hud">
+    <div class="hud-item">🪙 <span id="coins">۰</span></div>
+    <div class="hud-item">🔥 کمبو <span id="combo">۰</span></div>
+    <div class="hud-item">💥 دمیج <span id="totalDmg">۰</span></div>
+    <button id="muteBtn">🔊</button>
+  </div>
+  <div id="weapons"></div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
