@@ -95,8 +95,13 @@ const state = {
   coins: 0, totalDmg: 0, combo: 0, comboAt: 0, bestCombo: +(localStorage.getItem('ak_best_combo') || 0),
   weapon: WEAPONS[0],
   unlocked: { fist: true },
-  shake: 0,
+  shake: 0, finisher: 0,
 };
+function updateFinBtn() {
+  $('finFill').style.width = state.finisher + '%';
+  $('finBtn').classList.toggle('hidden', state.finisher < 100 || fin.active);
+}
+$('finBtn').addEventListener('click', () => startFinisher());
 // the mullah — drawn with canvas, center stage
 const M = {
   x: 0, y: 0, baseY: 0, scale: 1,
@@ -351,7 +356,7 @@ function markShop() {
 
 // ---------- hitting ----------
 function hit(cx, cy) {
-  if (state.mode !== 'playing') return;
+  if (state.mode !== 'playing' || fin.active) return;
   const now = performance.now();
   const w = state.weapon;
   const s = M.scale;
@@ -372,6 +377,8 @@ function hit(cx, cy) {
   const mult = Math.min(3, 1 + (state.combo - 1) * .05);
   const dmg = Math.round(w.dmg * mult);
   state.coins += dmg; state.totalDmg += dmg;
+  state.finisher = Math.min(100, state.finisher + dmg / 10);
+  updateFinBtn();
   // physics reaction
   const dir = dx >= 0 ? 1 : -1;
   M.offV += dir * 60 * w.kb;
@@ -467,6 +474,7 @@ function loop(t) {
   lastT = t;
   const now = performance.now();
   if (state.mode !== 'playing') return;
+  if (fin.active) { updateFinisher(dt, now); return; }
   // mullah spring physics
   M.rotV += -M.rot * 14 * dt; M.rotV *= Math.pow(.12, dt); M.rot += M.rotV * dt;
   M.offV += -M.offX * 10 * dt; M.offV *= Math.pow(.08, dt); M.offX += M.offV * dt;
@@ -508,27 +516,7 @@ function loop(t) {
     ctx.fillText('🐝', M.x + M.offX + Math.cos(b.angle) * b.r, M.y - 100 * M.scale + Math.sin(b.angle) * 40);
   }
   drawFx();
-  // slash arcs
-  for (let i = slashes.length - 1; i >= 0; i--) {
-    const sl = slashes[i];
-    sl.life -= dt;
-    if (sl.life <= 0) { slashes.splice(i, 1); continue; }
-    ctx.save();
-    ctx.translate(sl.x, sl.y); ctx.rotate(sl.a);
-    ctx.strokeStyle = `rgba(255,255,255,${sl.life * 5})`;
-    ctx.lineWidth = 6; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(0, 0, 70, -.8, .9); ctx.stroke();
-    ctx.restore();
-  }
-  // gun tracers
-  for (let i = tracerLines.length - 1; i >= 0; i--) {
-    const tr = tracerLines[i];
-    tr.life -= dt;
-    if (tr.life <= 0) { tracerLines.splice(i, 1); continue; }
-    ctx.strokeStyle = `rgba(254,240,138,${tr.life * 8})`;
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
-  }
+  drawSlashTracer(dt);
   ctx.restore();
 }
 
@@ -562,3 +550,190 @@ $('startBtn').addEventListener('click', () => {
     }
   }, 130);
 })();
+
+// ---------- finishers 💀 ----------
+// body parts drawn separately so they can fly apart
+function drawBodyAt(x, y, rot, s, squash = 0) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s * (1 - squash * .85));
+  ctx.fillStyle = '#171717';
+  ctx.beginPath();
+  ctx.moveTo(-58, -58);
+  ctx.quadraticCurveTo(-72, 20, -66, 118);
+  ctx.quadraticCurveTo(0, 128, 66, 118);
+  ctx.quadraticCurveTo(72, 20, 58, -58);
+  ctx.quadraticCurveTo(0, -78, -58, -58);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.09)'; ctx.lineWidth = 3;
+  for (const fx of [-34, -12, 12, 34]) {
+    ctx.beginPath(); ctx.moveTo(fx, -40); ctx.quadraticCurveTo(fx + 4, 40, fx - 2, 112); ctx.stroke();
+  }
+  ctx.fillStyle = '#6b5d4f';
+  ctx.beginPath(); ctx.moveTo(-20, -62); ctx.lineTo(20, -62); ctx.lineTo(12, 30); ctx.lineTo(-12, 30); ctx.closePath(); ctx.fill();
+  // bloody neck stump
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath(); ctx.ellipse(0, -62, 20, 8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function drawHeadAt(x, y, rot, s) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+  ctx.fillStyle = '#f2c89b';
+  ctx.beginPath(); ctx.arc(0, 0, 36, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e8e8e8';
+  ctx.beginPath();
+  ctx.moveTo(-32, 4);
+  ctx.quadraticCurveTo(-36, 44, -18, 58);
+  ctx.quadraticCurveTo(0, 68, 18, 58);
+  ctx.quadraticCurveTo(36, 44, 32, 4);
+  ctx.quadraticCurveTo(0, 16, -32, 4);
+  ctx.fill();
+  ctx.fillStyle = '#e8e8e8';
+  ctx.beginPath(); ctx.ellipse(-9, 14, 11, 5, -.2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(9, 14, 11, 5, .2, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
+  for (const ex of [-14, 14]) {
+    ctx.beginPath();
+    ctx.moveTo(ex - 6, -12); ctx.lineTo(ex + 6, 0);
+    ctx.moveTo(ex + 6, -12); ctx.lineTo(ex - 6, 0);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#7c2d12';
+  ctx.beginPath(); ctx.arc(0, 26, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function drawTurbanAt(x, y, rot, s) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(rot);
+  ctx.fillStyle = '#f8f8f8';
+  ctx.beginPath(); ctx.ellipse(0, 0, 40 * s, 16 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, -10 * s, 34 * s, 13 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function drawSlashTracer(dt) {
+  for (let i = slashes.length - 1; i >= 0; i--) {
+    const sl = slashes[i];
+    sl.life -= dt;
+    if (sl.life <= 0) { slashes.splice(i, 1); continue; }
+    ctx.save();
+    ctx.translate(sl.x, sl.y); ctx.rotate(sl.a);
+    ctx.strokeStyle = `rgba(255,255,255,${sl.life * 5})`;
+    ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, 0, 70, -.8, .9); ctx.stroke();
+    ctx.restore();
+  }
+  for (let i = tracerLines.length - 1; i >= 0; i--) {
+    const tr = tracerLines[i];
+    tr.life -= dt;
+    if (tr.life <= 0) { tracerLines.splice(i, 1); continue; }
+    ctx.strokeStyle = `rgba(254,240,138,${tr.life * 8})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(tr.x1, tr.y1); ctx.lineTo(tr.x2, tr.y2); ctx.stroke();
+  }
+}
+
+const fin = { active: false, type: null, t: 0, dur: 3.4, parts: [], blood: 0 };
+const FINISHERS = ['sword', 'kick', 'hammer', 'boom'];
+function startFinisher() {
+  if (state.mode !== 'playing' || fin.active || state.finisher < 100) return;
+  state.finisher = 0; updateFinBtn();
+  const type = pick(FINISHERS);
+  const s = M.scale, hx = M.x + M.offX, hy = M.y;
+  const headY = hy - 96 * s;
+  fin.active = true; fin.type = type; fin.t = 0; fin.dur = 3.4; fin.parts = []; fin.blood = .05;
+  fin.startAt = performance.now();
+  M.turban.off = false;
+  const bloodAt = (x, y, n) => burst(x, y, n, '#dc2626', 420);
+  if (type === 'sword') {
+    // ⚔️ decapitation: head flies right, turban flies left, blood everywhere
+    slashes.push({ x: hx, y: headY, a: .5, life: .3 });
+    bloodAt(hx, headY, 30);
+    fin.parts.push({ kind: 'head', x: hx, y: headY, vx: 380, vy: -460, rot: 0, rotV: 9 });
+    fin.parts.push({ kind: 'turban', x: hx, y: headY - 30 * s, vx: -320, vy: -520, rot: 0, rotV: -12 });
+    fin.parts.push({ kind: 'body', x: hx, y: hy, vx: -40, vy: -60, rot: 0, rotV: -1.2 });
+    sfx.slash(); sfx.boom();
+  } else if (type === 'kick') {
+    // 🥾 a giant boot kicks his head off — head one way, turban the other
+    fin.parts.push({ kind: 'boot', x: hx - 420, y: hy - 60 * s, vx: 1500, vy: 0, rot: 0, rotV: 0, life: .3 });
+    fin.parts.push({ kind: 'head', x: hx, y: headY, vx: -520, vy: -380, rot: 0, rotV: -11, delay: .28 });
+    fin.parts.push({ kind: 'turban', x: hx, y: headY - 30 * s, vx: 430, vy: -480, rot: 0, rotV: 13, delay: .28 });
+    fin.parts.push({ kind: 'body', x: hx, y: hy, vx: 120, vy: -40, rot: 0, rotV: 1.5, delay: .28 });
+    setTimeout(() => { bloodAt(hx, headY, 30); sfx.hit(); state.shake = 8; }, 280);
+    sfx.boing();
+  } else if (type === 'hammer') {
+    // 🔨 giant hammer from the sky squashes him flat
+    fin.parts.push({ kind: 'hammer', x: hx, y: hy - 520, vx: 0, vy: 950, rot: .3, rotV: 0, stopY: hy - 30 * s });
+    fin.parts.push({ kind: 'body', x: hx, y: hy, vx: 0, vy: 0, rot: 0, rotV: 0, squash: 1 });
+    fin.parts.push({ kind: 'head', x: hx, y: headY, vx: 260, vy: -300, rot: 0, rotV: 8, delay: .55 });
+    fin.parts.push({ kind: 'turban', x: hx, y: headY - 30 * s, vx: -240, vy: -420, rot: 0, rotV: -9, delay: .55 });
+    setTimeout(() => { state.shake = 14; bloodAt(hx, hy + 60, 25); sfx.boom(); }, 550);
+  } else {
+    // 💥 total explosion — everything flies apart
+    bloodAt(hx, hy - 60, 40);
+    burst(hx, hy - 60, 40, '#f97316', 560); burst(hx, hy - 60, 25, '#fbbf24', 420);
+    state.shake = 18;
+    fin.parts.push({ kind: 'head', x: hx, y: headY, vx: rand(-350, 350), vy: -560, rot: 0, rotV: 10 });
+    fin.parts.push({ kind: 'turban', x: hx, y: headY - 30 * s, vx: rand(-400, 400), vy: -600, rot: 0, rotV: -14 });
+    fin.parts.push({ kind: 'body', x: hx, y: hy, vx: rand(-200, 200), vy: -300, rot: 0, rotV: 6 });
+    sfx.boom();
+  }
+  showBubble(pick(['💀 فینیشر!', 'وای! سرم!', 'این دیگه چی بود؟!']), 2000);
+}
+function updateFinisher(dt, now) {
+  fin.t = (now - fin.startAt) / 1000; // real-time clock, not frame-counted
+  fin.blood = Math.min(1, fin.blood + dt * .5);
+  const floor = M.baseY + 118 * M.scale;
+  for (let i = fin.parts.length - 1; i >= 0; i--) {
+    const p = fin.parts[i];
+    if (p.delay && fin.t < p.delay) continue;
+    if (p.life !== undefined) { p.life -= dt; if (p.life <= 0) { fin.parts.splice(i, 1); continue; } }
+    if (p.kind === 'hammer') {
+      p.y += p.vy * dt;
+      if (p.y >= p.stopY) { p.y = p.stopY; p.vy = 0; }
+      continue;
+    }
+    p.vy += 900 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.rotV * dt;
+    const restY = p.kind === 'head' ? floor - 30 * M.scale : p.kind === 'turban' ? floor - 10 : floor;
+    if (p.y > restY) { p.y = restY; p.vy *= -.35; p.vx *= .6; p.rotV *= .5; }
+    if (p.x < 25) { p.x = 25; p.vx = Math.abs(p.vx) * .5; }
+    if (p.x > W - 25) { p.x = W - 25; p.vx = -Math.abs(p.vx) * .5; }
+  }
+  updateFx(dt);
+  ctx.save();
+  if (state.shake > .3) {
+    ctx.translate(rand(-state.shake, state.shake), rand(-state.shake, state.shake));
+    state.shake *= Math.pow(.02, dt);
+  }
+  drawBackground(now);
+  // blood pool
+  ctx.fillStyle = 'rgba(127,29,29,.85)';
+  ctx.beginPath();
+  ctx.ellipse(M.x, floor, 60 + fin.blood * 90, 10 + fin.blood * 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (const p of fin.parts) {
+    if (p.delay && fin.t < p.delay) continue;
+    if (p.kind === 'head') drawHeadAt(p.x, p.y, p.rot, M.scale);
+    else if (p.kind === 'body') drawBodyAt(p.x, p.y, p.rot, M.scale, p.squash || 0);
+    else if (p.kind === 'turban') drawTurbanAt(p.x, p.y, p.rot, M.scale);
+    else if (p.kind === 'boot') {
+      ctx.save(); ctx.textAlign = 'center'; ctx.font = '110px sans-serif';
+      ctx.fillText('🥾', p.x, p.y); ctx.restore();
+    } else if (p.kind === 'hammer') {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.textAlign = 'center';
+      ctx.font = '150px sans-serif'; ctx.fillText('🔨', 0, 0); ctx.restore();
+    }
+  }
+  drawFx();
+  drawSlashTracer(dt);
+  ctx.restore();
+  if (fin.t > fin.dur) {
+    // he comes back, still lecturing
+    fin.active = false;
+    M.rot = 0; M.offX = 0; M.rotV = 0; M.offV = 0; M.squash = 0; M.turban.off = false;
+    state.coins += 500; state.totalDmg += 500;
+    floaters.push({ x: M.x, y: M.y - 200, text: 'فینیشر! +۵۰۰', life: 1.2, size: 30, color: '#f87171' });
+    updateHUD(); updateFinBtn();
+    showBubble(pick(['دوباره برگشتم! 😠', 'هنوز نصیحت دارم!', 'این‌قدر وحشی نباش!']), 2200);
+  }
+}
