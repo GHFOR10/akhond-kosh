@@ -88,6 +88,13 @@ body {
   border: 2px solid #fbbf24; border-radius: 99px; cursor: pointer; z-index: 5;
   animation: finPulse .7s infinite alternate;
 }
+#gmBtn {
+  position: absolute; bottom: 168px; right: 50%; transform: translateX(50%);
+  padding: 12px 28px; font-size: 20px; font-weight: 900; font-family: inherit;
+  color: #1e293b; background: linear-gradient(180deg, #fde047, #f59e0b);
+  border: 2px solid #fff; border-radius: 99px; cursor: pointer; z-index: 5;
+  animation: finPulse .7s infinite alternate;
+}
 @keyframes finPulse {
   from { box-shadow: 0 0 10px rgba(220,38,38,.6); transform: translateX(50%) scale(1); }
   to { box-shadow: 0 0 30px rgba(220,38,38,.95); transform: translateX(50%) scale(1.08); }
