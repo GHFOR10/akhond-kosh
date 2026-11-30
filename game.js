@@ -99,9 +99,12 @@ const state = {
 };
 function updateFinBtn() {
   $('finFill').style.width = state.finisher + '%';
-  $('finBtn').classList.toggle('hidden', state.finisher < 100 || fin.active);
+  const show = state.finisher >= 100 && !fin.active;
+  $('finBtn').classList.toggle('hidden', !show);
+  $('gmBtn').classList.toggle('hidden', !show);
 }
 $('finBtn').addEventListener('click', () => startFinisher());
+$('gmBtn').addEventListener('click', () => startFinisher('gm'));
 // the mullah — drawn with canvas, center stage
 const M = {
   x: 0, y: 0, baseY: 0, scale: 1,
@@ -109,7 +112,7 @@ const M = {
   squash: 0, dizzyUntil: 0, lecturing: false,
   turban: { off: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0, rotV: 0, backAt: 0 },
   armUp: 0, // lecturing gesture
-  shockUntil: 0, spicyUntil: 0,
+  shockUntil: 0, spicyUntil: 0, scaredUntil: 0,
 };
 const bees = []; // orbiting bee swarm (DoT)
 function layoutMullah() {
@@ -126,6 +129,7 @@ function drawMullah(now) {
   ctx.save();
   ctx.translate(M.x + M.offX, M.y);
   if (now < M.shockUntil) ctx.translate(rand(-4, 4), rand(-3, 3)); // electric shake
+  if (now < M.scaredUntil) ctx.translate(rand(-2, 2), rand(-1, 1)); // trembling in fear
   ctx.rotate(M.rot);
   const sq = 1 - M.squash * .18;
   ctx.scale(s * (1 + M.squash * .12), s * sq);
@@ -185,7 +189,17 @@ function drawMullah(now) {
   ctx.beginPath(); ctx.ellipse(9, -82, 11, 5, .2, 0, Math.PI * 2); ctx.fill();
   // eyes
   const eyeY = -102;
-  if (dizzy) {
+  if (now < M.scaredUntil) {
+    // wide scared eyes + sweat drop
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(-14, eyeY, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(14, eyeY, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.beginPath(); ctx.arc(-14, eyeY, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(14, eyeY, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#7dd3fc';
+    ctx.beginPath(); ctx.moveTo(34, -118); ctx.quadraticCurveTo(40, -106, 34, -102); ctx.quadraticCurveTo(28, -106, 34, -118); ctx.fill();
+  } else if (dizzy) {
     // X eyes
     ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
     for (const ex of [-14, 14]) {
@@ -632,18 +646,27 @@ function drawSlashTracer(dt) {
   }
 }
 
-const fin = { active: false, type: null, t: 0, dur: 3.4, parts: [], blood: 0 };
+const fin = { active: false, type: null, t: 0, dur: 3.4, parts: [], blood: 0, shotDone: false, flashUntil: 0, gun: null, startAt: 0 };
 const FINISHERS = ['sword', 'kick', 'hammer', 'boom'];
-function startFinisher() {
+function startFinisher(forced) {
   if (state.mode !== 'playing' || fin.active || state.finisher < 100) return;
   state.finisher = 0; updateFinBtn();
-  const type = pick(FINISHERS);
+  const type = forced || pick(FINISHERS);
   const s = M.scale, hx = M.x + M.offX, hy = M.y;
   const headY = hy - 96 * s;
-  fin.active = true; fin.type = type; fin.t = 0; fin.dur = 3.4; fin.parts = []; fin.blood = .05;
+  fin.active = true; fin.type = type; fin.t = 0;
+  fin.dur = type === 'gm' ? 4.2 : 3.4;
+  fin.parts = []; fin.blood = .05; fin.shotDone = false; fin.flashUntil = 0; fin.gun = null;
   fin.startAt = performance.now();
   M.turban.off = false;
   const bloodAt = (x, y, n) => burst(x, y, n, '#dc2626', 420);
+  if (type === 'gm') {
+    // 🔫 انتقام GM: revolver slides in, aims at his head, BANG — «تق خارکسه!»
+    M.scaredUntil = performance.now() + 1400;
+    tone(80, .9, 'sine', .2, -30);
+    showBubble('وای! نه! نکن! 😱', 1400);
+    return; // the shot happens in updateFinisher at t = 1.2
+  }
   if (type === 'sword') {
     // ⚔️ decapitation: head flies right, turban flies left, blood everywhere
     slashes.push({ x: hx, y: headY, a: .5, life: .3 });
@@ -679,9 +702,45 @@ function startFinisher() {
   }
   showBubble(pick(['💀 فینیشر!', 'وای! سرم!', 'این دیگه چی بود؟!']), 2000);
 }
+// big stylized revolver for the GM revenge finisher
+function drawRevolver(gx, gy, angle, s) {
+  ctx.save();
+  ctx.translate(gx, gy); ctx.rotate(angle); ctx.scale(s, s);
+  // wooden grip
+  ctx.fillStyle = '#92400e';
+  ctx.beginPath(); ctx.moveTo(-28, 6); ctx.lineTo(-14, 6); ctx.lineTo(-6, 44); ctx.lineTo(-26, 48); ctx.closePath(); ctx.fill();
+  // frame + barrel
+  ctx.fillStyle = '#1f2937';
+  ctx.fillRect(-34, -10, 120, 20);
+  // cylinder with chambers
+  ctx.beginPath(); ctx.arc(8, 0, 19, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#374151';
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2;
+    ctx.beginPath(); ctx.arc(8 + Math.cos(a) * 10, Math.sin(a) * 10, 3.5, 0, Math.PI * 2); ctx.fill();
+  }
+  // hammer + front sight
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(-40, -18, 10, 12);
+  ctx.fillRect(78, -16, 5, 6);
+  ctx.restore();
+}
 function updateFinisher(dt, now) {
   fin.t = (now - fin.startAt) / 1000; // real-time clock, not frame-counted
   fin.blood = Math.min(1, fin.blood + dt * .5);
+  // 🔫 GM revenge: the shot at t = 1.2
+  if (fin.type === 'gm' && !fin.shotDone && fin.t >= 1.2) {
+    fin.shotDone = true;
+    const s = M.scale, hx = M.x + M.offX, hy = M.y, headY = hy - 96 * s;
+    fin.flashUntil = performance.now() + 140;
+    sfx.bang(); state.shake = 16;
+    burst(hx, headY, 30, '#dc2626', 420);
+    fin.parts.push({ kind: 'head', x: hx, y: headY, vx: 430, vy: -380, rot: 0, rotV: 10 });
+    fin.parts.push({ kind: 'turban', x: hx, y: headY - 30 * s, vx: -380, vy: -500, rot: 0, rotV: -13 });
+    fin.parts.push({ kind: 'body', x: hx, y: hy, vx: 60, vy: -40, rot: 0, rotV: 1.4 });
+    floaters.push({ x: hx, y: headY - 40, text: 'تق!', life: 1, size: 44, color: '#ef4444' });
+    showBubble('تق خارکسه! 💥', 2600);
+  }
   const floor = M.baseY + 118 * M.scale;
   for (let i = fin.parts.length - 1; i >= 0; i--) {
     const p = fin.parts[i];
@@ -705,6 +764,40 @@ function updateFinisher(dt, now) {
     ctx.translate(rand(-state.shake, state.shake), rand(-state.shake, state.shake));
     state.shake *= Math.pow(.02, dt);
   }
+  // cinematic zoom for the GM revenge
+  if (fin.type === 'gm') {
+    const z = 1 + .12 * Math.min(1, fin.t / 1.2);
+    ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
+  }
+  if (fin.type === 'gm' && !fin.shotDone) {
+    // pre-shot: scared mullah, revolver sliding in, crosshair on his head
+    drawBackground(now);
+    drawMullah(now);
+    const s = M.scale, hx = M.x + M.offX, headY = M.y - 96 * s;
+    const aimX = Math.min(W - 120, hx + 260), aimY = Math.min(H - 90, headY + 190);
+    const k = Math.min(1, fin.t / .9), e = k * k * (3 - 2 * k);
+    const gx = (W + 160) + (aimX - (W + 160)) * e;
+    const gy = (H - 40) + (aimY - (H - 40)) * e;
+    const ang = Math.atan2(headY - gy, hx - gx);
+    fin.gun = { x: gx, y: gy, ang };
+    drawRevolver(gx, gy, ang, 2);
+    if (fin.t > .45) {
+      const r = 26 + Math.sin(now / 90) * 4;
+      ctx.strokeStyle = 'rgba(239,68,68,.95)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(hx, headY, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(hx - r - 10, headY); ctx.lineTo(hx - r + 6, headY);
+      ctx.moveTo(hx + r - 6, headY); ctx.lineTo(hx + r + 10, headY);
+      ctx.moveTo(hx, headY - r - 10); ctx.lineTo(hx, headY - r + 6);
+      ctx.moveTo(hx, headY + r - 6); ctx.lineTo(hx, headY + r + 10);
+      ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(hx, headY, 3, 0, Math.PI * 2); ctx.fill();
+    }
+    drawFx();
+    ctx.restore();
+    return;
+  }
   drawBackground(now);
   // blood pool
   ctx.fillStyle = 'rgba(127,29,29,.85)';
@@ -726,6 +819,24 @@ function updateFinisher(dt, now) {
   }
   drawFx();
   drawSlashTracer(dt);
+  // muzzle flash at the revolver's barrel tip
+  if (fin.flashUntil && now < fin.flashUntil && fin.gun) {
+    const tx = fin.gun.x + Math.cos(fin.gun.ang) * 172;
+    const ty = fin.gun.y + Math.sin(fin.gun.ang) * 172;
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.fillStyle = 'rgba(253,224,71,.95)';
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2;
+      const r = i % 2 ? 14 : 42;
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   ctx.restore();
   if (fin.t > fin.dur) {
     // he comes back, still lecturing
