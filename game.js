@@ -18,6 +18,7 @@ const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 // ---------- sounds (Web Audio synth) ----------
 let AC = null, muted = false;
 const gmVoice = new Audio('gm-revenge.mp3'); gmVoice.preload = 'auto';
+const gunVoice = new Audio('gun-shot.mp3'); gunVoice.preload = 'auto';
 function ac() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; }
 function tone(freq, dur, type = 'sine', vol = .25, slide = 0) {
   if (muted) return;
@@ -438,7 +439,9 @@ function hit(cx, cy) {
     size: dmg >= 200 ? 34 : dmg >= 60 ? 28 : 22,
     color: dmg >= 200 ? '#ef4444' : dmg >= 60 ? '#fb923c' : '#fde047',
   });
-  sfx[w.sfx](); sfx.ouch();
+  if (w.ranged) { if (!muted) { const gv = gunVoice.cloneNode(); gv.play().catch(() => {}); } }
+  else sfx[w.sfx]();
+  sfx.ouch();
   if (Math.random() < .45) showBubble(pick(OUCHES), 1200);
   updateHUD();
 }
