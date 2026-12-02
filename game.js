@@ -17,6 +17,7 @@ const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
 // ---------- sounds (Web Audio synth) ----------
 let AC = null, muted = false;
+const gmVoice = new Audio('gm-revenge.mp3'); gmVoice.preload = 'auto';
 function ac() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; }
 function tone(freq, dur, type = 'sine', vol = .25, slide = 0) {
   if (muted) return;
@@ -734,6 +735,7 @@ function updateFinisher(dt, now) {
     const s = M.scale, hx = M.x + M.offX, hy = M.y, headY = hy - 96 * s;
     fin.flashUntil = performance.now() + 140;
     sfx.bang(); state.shake = 16;
+    if (!muted) setTimeout(() => { gmVoice.currentTime = 0; gmVoice.play().catch(() => {}); }, 250);
     burst(hx, headY, 30, '#dc2626', 420);
     fin.parts.push({ kind: 'head', x: hx, y: headY, vx: 430, vy: -380, rot: 0, rotV: 10 });
     fin.parts.push({ kind: 'turban', x: hx, y: headY - 30 * s, vx: -380, vy: -500, rot: 0, rotV: -13 });
